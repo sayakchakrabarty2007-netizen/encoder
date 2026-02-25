@@ -1,0 +1,48 @@
+#include <Arduino.h>
+
+const int hallPin = 2;
+const int pulsesPerRev = 12;  // 12 magnets
+volatile unsigned long pulseCount = 0;
+volatile unsigned long lastPulseTime = 0;
+volatile unsigned long totalPulses = 0;
+unsigned long lastCalcTime = 0;
+float rpm = 0;
+
+void countPulse() {
+  unsigned long now = micros();
+  pulseCount++;
+  totalPulses++;
+  lastPulseTime = now;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(hallPin, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(hallPin), countPulse, FALLING);
+  delay(1000);
+  lastCalcTime = millis();
+}
+
+void loop() {
+  unsigned long currentTime = millis();
+  
+  if (currentTime - lastCalcTime >= 500) {  // Update every 500ms
+    noInterrupts();
+    unsigned long pulses = pulseCount;
+    pulseCount = 0;
+    interrupts();
+    
+    float timePassed = (currentTime - lastCalcTime) / 1000.0;  // seconds
+    float freq = pulses / timePassed;  // Hz
+    rpm = (freq * 60.0) / pulsesPerRev;
+    
+    lastCalcTime = currentTime;
+    
+    Serial.print("Total Pulses: ");
+    Serial.print(totalPulses);
+    Serial.print(" | Frequency: ");
+    Serial.print(freq, 1);
+    Serial.print(" Hz | RPM: ");
+    Serial.println(rpm, 1);
+  }
+}
